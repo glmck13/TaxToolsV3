@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BU Portal</title>
+  <link rel="stylesheet" href="/css/uber.css?v=3.3">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <h1>BU Portal</h1>
+    </div>
+    <div class="topbar-controls">
+      <label for="actorInput">
+        Preparer Initials:
+        <input id="actorInput" type="text" maxlength="32" placeholder="e.g. JAD" size="10">
+      </label>
+      <label for="taxYearSelect" id="taxYearControlWrap">
+        Tax Year:
+        <select id="taxYearSelect">
+          <option value="2025">2025</option>
+          <option value="2026" selected>2026</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main class="container" id="mainContainer">
+    <div id="globalAlert" class="banner-error hidden"></div>
+
+    <!-- VIEW 1: FIRM-WIDE TRIAGE DASHBOARD -->
+    <section id="rosterView">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <input id="searchInput" type="text" placeholder="Filter by client name, QBO ID, or owner..." size="30">
+            <select id="readinessFilter">
+              <option value="ALL">All Stages</option>
+              <option value="Intake">Intake</option>
+              <!-- <option value="Ready_For_Prep">Ready For Prep</option> -->
+              <option value="In_Prep">In Prep</option>
+              <option value="Review">Review</option>
+              <option value="Filed_Archived">Filed &amp; Archived</option>
+            </select>
+            <label style="font-size:12px;color:#475569;">
+              <input id="pendingOnlyCheckbox" type="checkbox"> Pending Re-Scan Only
+            </label>
+          </div>
+
+          <div class="toolbar-center pagination-controls" id="rosterPagination">
+            <span class="pagination-info" id="paginationInfo">0–0 of 0</span>
+            <select id="pageSizeSelect" title="Rows per page" style="padding:3px 6px;font-size:12px;">
+              <option value="25" selected>25 / pg</option>
+              <option value="50">50 / pg</option>
+              <option value="100">100 / pg</option>
+              <option value="ALL">All</option>
+            </select>
+            <button id="prevPageBtn" class="btn btn-sm" type="button" disabled>&larr; Prev</button>
+            <span id="pageIndicator" style="font-size:12px;font-weight:600;padding:0 2px;">1 / 1</span>
+            <button id="nextPageBtn" class="btn btn-sm" type="button" disabled>Next &rarr;</button>
+          </div>
+
+          <div class="toolbar-right">
+            <span id="rosterTimestamp" class="muted" style="font-size:12px;"></span>
+            <button id="reloadRosterBtn" class="btn btn-sm" type="button">Reload Roster</button>
+          </div>
+        </div>
+
+        <div id="rosterBulkBar" class="triage-bulk-bar hidden" role="region" aria-label="Bulk roster actions">
+          <div class="triage-bulk-summary">
+            <span id="rosterBulkSelectedCount">0 selected</span>
+            <button id="rosterBulkClearBtn" class="btn btn-xs" type="button">Clear</button>
+          </div>
+          <div class="triage-bulk-controls">
+            <label class="triage-control-group">
+              <span class="triage-control-label">Owner</span>
+              <input id="rosterBulkOwnerInput" class="triage-owner-input" type="text" maxlength="32" placeholder="Initials">
+            </label>
+            <label class="triage-control-group">
+              <span class="triage-control-label">Stage</span>
+              <select id="rosterBulkStageSelect" class="triage-select">
+                <option value="">— Keep Stage —</option>
+                <option value="Intake">Intake</option>
+                <!-- <option value="Ready_For_Prep">Ready For Prep</option> -->
+                <option value="In_Prep">In Prep</option>
+                <option value="Review">Review</option>
+              </select>
+            </label>
+            <button id="rosterBulkApplyBtn" class="btn btn-sm btn-primary" type="button">Apply</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table" id="rosterTable">
+            <thead>
+              <tr>
+                <th class="roster-select-col"><input id="selectAllRosterCb" type="checkbox" title="Select visible clients"></th>
+                <th class="sortable col-fill" data-sort="client_name">Client Name <span class="sort-indicator"></span></th>
+                <th class="sortable col-hidden" data-sort="qbo_id">QBO # <span class="sort-indicator"></span></th>
+                <th class="sortable col-medium" data-sort="readiness">Stage <span class="sort-indicator"></span></th>
+                <th class="sortable col-narrow" data-sort="checklist">Checklist <span class="sort-indicator"></span></th>
+                <th class="sortable col-narrow" data-sort="extras">Extras <span class="sort-indicator"></span></th>
+                <th class="sortable col-medium" data-sort="preparer">Owner <span class="sort-indicator"></span></th>
+                <th class="sortable col-medium" data-sort="last_scanned">Last Upload / Scan <span class="sort-indicator"></span></th>
+              </tr>
+            </thead>
+            <tbody id="rosterTableBody">
+              <tr><td colspan="8" class="muted">Loading client roster...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SINGLE-CLIENT WORKPAPER VIEW -->
+    <section id="clientView" class="hidden">
+      <div class="client-header">
+        <div class="client-header-main">
+          <button id="backToRosterBtn" class="btn btn-sm no-print" type="button">&larr; Back to Triage Roster</button>
+          <div class="client-title-row">
+            <h2 class="client-title" id="clientTitle">Client Workpaper</h2>
+            <span id="clientStatusBadge"></span>
+          </div>
+          <div class="meta-line" id="clientMeta"></div>
+          <div class="client-workflow-row no-print">
+            <label class="client-workflow-field">
+              <span>Owner</span>
+              <input id="assignedPreparerInput" type="text" maxlength="32" placeholder="Initials">
+            </label>
+            <label class="client-workflow-field">
+              <span>Stage</span>
+              <select id="clientStageSelect">
+                <option value="Intake">Intake</option>
+                <!-- <option value="Ready_For_Prep">Ready For Prep</option> -->
+                <option value="In_Prep">In Prep</option>
+                <option value="Review">Review</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="client-actions-wrap no-print" id="clientActionButtons">
+          <button id="buBinderCountBadge" class="btn btn-sm bu-binder-btn bu-binder-muted" type="button" disabled title="No included Backup Detail (BU) artifacts to preview">BU Binder: 0</button>
+          <button id="requestRefreshBtn" class="btn btn-sm btn-primary" type="button">Request Re-Scan</button>
+          <button id="archiveReturnBtn" class="btn btn-sm btn-archive" type="button">Mark Filed &amp; Archive</button>
+        </div>
+      </div>
+
+      <div id="clientArchivedBanner" class="banner-locked hidden"></div>
+      <div id="clientPendingBanner" class="banner-pending hidden"></div>
+      <div id="clientErrorBanner" class="banner-error hidden"></div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <h3 style="margin-top:0;">Executive Reconciliation Summary</h3>
+        <p id="clientExecSummary" style="margin-bottom:0;"></p>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h3 style="margin:0;">Workpaper Documents (<span id="workpaperCountLabel">0</span>)</h3>
+          <div class="toolbar-right no-print">
+            <div id="bulkDispositionBar" class="bulk-disposition-bar hidden">
+              <span id="bulkSelectedCount" class="muted" style="font-size:12px;">0 selected</span>
+              <select id="bulkTaDispositionSelect" aria-label="Bulk TA classification">
+                <option value="Include">Include</option>
+                <option value="Review">Review</option>
+                <option value="Exclude">Exclude</option>
+              </select>
+              <button id="applyBulkDispositionBtn" class="btn btn-sm btn-primary" type="button">Apply</button>
+            </div>
+            <input id="workpaperSearchInput" type="text" placeholder="Filter form, class, file, #, or note..." size="28">
+            <select id="taDispositionFilter">
+              <option value="ALL">All TA Classifications</option>
+              <option value="Include">Include</option>
+              <option value="Review">Review</option>
+              <option value="Exclude">Exclude</option>
+            </select>
+            <label style="font-size:12px;color:#475569;">
+              <input id="hideIgnoredCheckbox" type="checkbox"> Hide Excluded
+            </label>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table data-table--locked" id="workpaperTable">
+            <thead>
+              <tr>
+                <th class="wp-select-col no-print col-check"><input id="selectAllWorkpaperCb" type="checkbox" title="Select visible rows"></th>
+                <th class="sortable col-tight" data-wp-sort="checklist_num" title="Checklist # (manual on extras)">Chk # <span class="sort-indicator"></span></th>
+                <th class="sortable col-medium" data-wp-sort="form_category">Taxonomy <span class="sort-indicator"></span></th>
+                <th class="sortable col-fill" data-wp-sort="source_file">Source File <span class="sort-indicator"></span></th>
+                <th class="sortable col-narrow" data-wp-sort="ai_classification">AI Classification<span class="sort-indicator"></span></th>
+                <th class="sortable col-medium" data-wp-sort="ai_note">AI Note <span class="sort-indicator"></span></th>
+                <th class="sortable col-narrow" data-wp-sort="ta_classification">TA Classification<span class="sort-indicator"></span></th>
+                <th class="col-wide">TA Note</th>
+                <th class="sortable col-narrow" data-wp-sort="bu_recipe">BU Recipe <span class="sort-indicator"></span></th>
+              </tr>
+            </thead>
+            <tbody id="workpaperTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- VIEW 3: DEDICATED FULL-TAB BACKUP DETAIL (BU) RECIPE EDITOR -->
+  <section id="buView" class="bu-workspace hidden" aria-labelledby="buViewTitle">
+    <div class="bu-workspace-header">
+      <div>
+        <h2 id="buViewTitle" style="margin:0;font-size:17px;">Backup Detail (BU) Recipe Editor</h2>
+        <div id="buViewSubhead" class="meta-line"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="buFreshnessBadge" class="badge badge-muted hidden"></span>
+        <button id="buCloseTabBtn" class="btn btn-sm" type="button">&times; Close Tab</button>
+      </div>
+    </div>
+
+    <div class="bu-workspace-body">
+      <div class="bu-viewer-pane">
+        <div class="bu-viewer-toolbar">
+          <div class="bucket-tabs">
+            <button id="buTabOriginalBtn" class="bucket-tab active" type="button">Original Source</button>
+            <button id="buTabPreviewBtn" class="bucket-tab" type="button">Rendered BU Preview</button>
+          </div>
+          <span id="buPageCountBadge" class="muted" style="font-size:12px;">Loading document...</span>
+        </div>
+        <div class="bu-iframe-wrap">
+          <iframe id="buPdfIframe" title="BU Document Viewer"></iframe>
+        </div>
+      </div>
+
+      <div class="bu-controls-pane">
+        <div class="bu-section">
+          <div class="bu-section-title">Classification &amp; Binder Placement</div>
+          <div class="bu-field-grid">
+            <label class="bu-field" style="flex:1;">
+              <span>TA Classification</span>
+              <select id="buTaDispositionSelect">
+                <option value="Include">Include</option>
+                <option value="Review">Review</option>
+                <option value="Exclude">Exclude</option>
+              </select>
+            </label>
+            <label class="bu-field" style="flex:1.4;">
+              <span>Taxonomy</span>
+              <select id="buTaxonomySelect">
+                <option value="">— Unset —</option>
+                <option value="A">A — Tax Organizer</option>
+                <option value="AA">AA — W-2</option>
+                <option value="B">B — 1099-INT</option>
+                <option value="C">C — 1099-DIV</option>
+                <option value="D">D — 1099-R, Pension &amp; IRA</option>
+                <option value="E">E — SSA, Alimony &amp; Misc Income</option>
+                <option value="F">F — Schedule C</option>
+                <option value="G">G — Schedule D &amp; 1099-B</option>
+                <option value="H">H — Schedule E &amp; K-1</option>
+                <option value="I">I — Schedule A</option>
+                <option value="K">K — Other / Exclude</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="bu-section">
+          <div class="bu-section-title">Binder Inclusion &amp; Bookmark</div>
+          <label class="bu-check-row" title="Unchecking keeps this recipe saved without including the document in _TA_BU_Detail.pdf.">
+            <input id="buIncludeCheckbox" type="checkbox" checked>
+            <span>Include this artifact in <code>_TA_BU_Detail.pdf</code></span>
+          </label>
+          <div class="bu-field-grid">
+            <label class="bu-field" style="flex:1;" title="Sets the PDF bookmark and Table of Contents title in _TA_BU_Detail.pdf.">
+              <span>Bookmark / TOC Title</span>
+              <input id="buBookmarkTitleInput" type="text" maxlength="140" placeholder="e.g. 1. W-2 — Employer">
+            </label>
+          </div>
+        </div>
+
+        <div class="bu-section">
+          <div class="bu-section-title">Page Selection</div>
+          <label class="bu-field">
+            <input id="buPagesInput" type="text" placeholder="Pages (blank = all, e.g. 1, 3-5)">
+          </label>
+        </div>
+
+        <div class="bu-section">
+          <div class="bu-section-title">Workpaper &amp; Documentation Notes</div>
+          <label class="bu-field">
+            <textarea id="buBannerNoteInput" rows="2" maxlength="2000" placeholder="Document-level note (rendered at top of BU page in bold red)..."></textarea>
+          </label>
+        </div>
+
+        <div class="bu-section">
+          <div class="bu-section-title">Reviewer Notes (TOC)</div>
+          <label class="bu-field">
+            <textarea id="buReviewerNoteInput" rows="2" maxlength="2000" placeholder="Note for the Reviewer at the top of the TOC..."></textarea>
+          </label>
+        </div>
+
+        <div id="buViewError" class="banner-error hidden" style="margin-top:4px;"></div>
+
+        <div class="bu-workspace-footer">
+          <button id="buPreviewBtn" class="btn btn-sm" type="button">Preview Result</button>
+          <div style="display:flex;gap:8px;">
+            <button id="buDeleteBtn" class="btn btn-sm btn-danger hidden" type="button">Remove Recipe</button>
+            <button id="buSaveBtn" class="btn btn-sm btn-primary" type="button">Save BU Recipe</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: DEDICATED FULL-TAB MASTER BINDER RECIPE EDITOR -->
+  <section id="binderView" class="bu-workspace hidden" aria-labelledby="binderViewTitle">
+    <div class="bu-workspace-header">
+      <div>
+        <h2 id="binderViewTitle" style="margin:0;font-size:17px;">Master BU Binder Recipe Editor</h2>
+        <div id="binderViewSubhead" class="meta-line"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="binderMetaBadge" class="badge badge-muted">0 Artifacts</span>
+        <button id="binderCloseTabBtn" class="btn btn-sm" type="button">&times; Close Tab</button>
+      </div>
+    </div>
+
+    <div class="bu-workspace-body">
+      <div class="bu-viewer-pane">
+        <div class="bu-viewer-toolbar">
+          <span style="font-size:12px;font-weight:600;color:#1e293b;">Compiled Binder Preview (<code>_TA_BU_Detail.pdf</code>)</span>
+          <span id="binderPageCountBadge" class="muted" style="font-size:12px;">Loading binder...</span>
+        </div>
+        <div id="binderViewError" class="banner-error hidden" style="margin:8px 10px 0 10px;padding:6px 10px;font-size:12px;"></div>
+        <div class="bu-iframe-wrap">
+          <iframe id="binderPdfIframe" title="Master BU Binder Viewer"></iframe>
+        </div>
+      </div>
+
+      <div class="bu-controls-pane">
+        <div class="bu-section">
+          <div class="bu-section-title">TOC / Document Order</div>
+          <div id="binderOrderList" class="binder-order-list"></div>
+        </div>
+
+        <div class="bu-section">
+          <div class="toolbar" style="margin-bottom:6px;">
+            <span class="bu-section-title" style="margin:0;">Reviewer Notes (TOC)</span>
+            <button id="openClientLogBtn" class="btn btn-sm" type="button">Insert from Client Log</button>
+          </div>
+          <label class="bu-field">
+            <textarea id="binderNoteInput" rows="4" maxlength="2000" placeholder="Optional note displayed on the Cover Sheet & Table of Contents..."></textarea>
+          </label>
+        </div>
+
+        <div class="bu-workspace-footer">
+          <button id="binderPreviewBtn" class="btn btn-sm" type="button">Preview Binder</button>
+          <div style="display:flex;gap:8px;">
+            <button id="binderResetBtn" class="btn btn-sm btn-danger" type="button">Reset Order</button>
+            <button id="binderSaveBtn" class="btn btn-sm btn-primary" type="button">Save Binder Recipe</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/uber.js?v=3.3"></script>
+</body>
+</html>
