@@ -1973,14 +1973,17 @@ def handle_email_welcome_letter_only(form):
     except Exception as e:
         return render_pipeline_error(form, f"Failed to send Welcome Letter via Resend API: {str(e)}", http_code=500)
 
-    # 8. Update questionnaire status in draft JSON on disk
+    # 8. Update questionnaire status in draft JSON on disk while preserving lock state
+    was_locked, _ = is_draft_locked(draft_path)
     try:
-        unlock_draft(draft_path)
+        if was_locked:
+            unlock_draft(draft_path)
         draft_data["questionnaire_status"] = "delivered"
         with open(draft_path, "w", encoding="utf-8") as df:
             json.dump(draft_data, df, indent=2)
-    except Exception as ex:
-        print(f"DEBUG: Error updating questionnaire_status on draft disk file: {str(ex)}", file=sys.stderr)
+    finally:
+        if was_locked:
+            lock_draft(draft_path)
 
     if is_ajax_request(form):
         print("Content-Type: application/json\n")
