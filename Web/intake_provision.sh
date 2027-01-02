@@ -545,7 +545,7 @@ m365 spo file add \
 rm -f "$HTML_TEMP_FILE"
 
 if [ -n "$QBO_CUSTOMER_ID" ] && [ "$QBO_CUSTOMER_ID" != "Unknown" ]; then
-    echo "${QBO_CUSTOMER_ID}:${CLEAN_CLIENT_NAME}:${CLEAN_CLIENT_NAME} - SHARED:::" >> "$QBOSP_FILE"
+    echo "${QBO_CUSTOMER_ID}:${CLEAN_CLIENT_NAME}:${CLEAN_CLIENT_NAME} - SHARED::" >> "$QBOSP_FILE"
     debug "Appended $QBO_CUSTOMER_ID to $QBOSP_FILE"
 
     # CREATE SHAREPOINT SHARING LINK & ADD TO sp_links.json
