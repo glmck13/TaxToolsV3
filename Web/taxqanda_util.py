@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import stat
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -335,6 +336,24 @@ def upload_via_m365(site_url: str, sp_folder: str, pdf_path: Path, logger: loggi
         raise RuntimeError(f"m365 spo file add failed (rc={proc.returncode}): {proc.stderr.strip()}")
 
 
+def mark_questionnaire_returned(drafts_dir: Path, qbo_id: str, logger: logging.Logger) -> None:
+    for path in drafts_dir.glob(f"{qbo_id}_*.json"):
+        mode = path.stat().st_mode
+        write_bits = stat.S_IWUSR | stat.S_IWGRP
+        was_locked = not bool(mode & write_bits)
+        try:
+            if was_locked:
+                os.chmod(path, mode | write_bits)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["questionnaire_status"] = "returned"
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except Exception as exc:
+            logger.warning("Draft update failed for %s: %s", path, exc)
+        finally:
+            if was_locked:
+                os.chmod(path, path.stat().st_mode & ~write_bits)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cron job to render and upload Tax_Questionnaire.pdf")
     parser.add_argument("--log-file", type=Path, default=Path("/tmp/taxform.log"))
@@ -355,6 +374,7 @@ def main() -> None:
     logger.info("Starting taxqanda cron run (dry_run=%s, dry_run_dir=%s)", dry_run, dry_run_dir)
 
     doc_root = Path(require_env("DOCUMENT_ROOT", logger))
+    drafts_dir = doc_root / ("sandbox-engagements" if os.environ.get("PIPELINE_SANDBOX") else "engagements")
     sp_mount_root = Path(require_env("SP_MOUNT_ROOT", logger))
     sp_site_url = require_env("SP_SITE_URL", logger)
 
@@ -462,6 +482,7 @@ def main() -> None:
                                 sp_folder,
                             )
                             uploaded += 1
+                            mark_questionnaire_returned(drafts_dir, qbo_id, logger)
                     except Exception as exc:
                         logger.error("Failed QBO ID %s (%s): %s", qbo_id, client_name, exc)
                         errors += 1
